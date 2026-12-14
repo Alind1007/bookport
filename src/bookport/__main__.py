@@ -34,6 +34,8 @@ def main(argv=None) -> int:
     ap.add_argument("--epub-version", type=int, choices=(2, 3), help="EPUB: 2 or 3 (default 3)")
     ap.add_argument("--source-encoding", metavar="CODEC",
                     help="TXT source: its character encoding when nothing in the file says (for example cp1251 or utf-16-le)")
+    ap.add_argument("--pictures", action="store_true",
+                    help="text formats: save linked pictures in images/ beside the output file")
     ap.add_argument("--info", action="store_true",
                     help="print the book's metadata and contents as JSON (as UTF-8 when piped); with OUTPUT, convert too")
     ap.add_argument("--formats", action="store_true", help="list the formats bookport reads and writes")
@@ -48,7 +50,7 @@ def main(argv=None) -> int:
         ap.print_usage()
         return 2
     try:
-        if a.output and not a.info and not (a.page_size or a.text_size or a.epub_version):
+        if a.output and not a.info and not (a.page_size or a.text_size or a.epub_version or a.pictures):
             from pathlib import Path
 
             from .registry import detect
@@ -76,7 +78,20 @@ def main(argv=None) -> int:
             options["text_size"] = a.text_size
         if a.epub_version:
             options["version"] = a.epub_version
-        out = book.write(a.output, a.fmt, **options)
+        if a.pictures:
+            options["pictures"] = True
+        from .textwriter import picture_links
+
+        token = picture_links.set(0)
+        try:
+            out = book.write(a.output, a.fmt, **options)
+            count = picture_links.get()
+        finally:
+            picture_links.reset(token)
+        if count:
+            noun = "link" if count == 1 else "links"
+            print(f"bookport: warning: wrote {count} picture {noun} without saving the pictures. "
+                  "Run again with --pictures to save them.", file=sys.stderr)
         _say(str(out))
         return 0
     except BookportError as e:
