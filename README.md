@@ -28,11 +28,14 @@ or from a terminal:
 
 ```
 bookport novel.mobi novel.epub
+bookport novel.epub novel.rst --pictures
 bookport novel.epub novel.pdf --page-size a5 --text-size normal
 bookport novel.fb2 novel.book --to epub --epub-version 2
 bookport --info novel.azw3
 bookport --formats
 ```
+
+For text formats such as reStructuredText and Org, `--pictures` saves linked pictures in an `images/` folder beside the output file. Without it, the command writes only the text and warns once on stderr if it includes local picture links. The conversion still succeeds.
 
 `--to` picks the output format when the file name's extension doesn't, and `--epub-version 2` writes EPUB 2 instead of EPUB 3. `--page-size` takes phone, ereader, a5, a4 or letter and `--text-size` small, normal or large; anything else is refused before the book is read. `--source-encoding cp1251` (or `utf-16-le`, any Python codec name) names a TXT source's character encoding when nothing inside the file says (a UTF-8 byte-order mark still wins, and so does a UTF-16 or UTF-32 one unless you name a single-byte code page such as cp1251, where those bytes are ordinary letters), and is refused for a format whose reader has no such option. `--info` prints the book's metadata and contents as JSON (as UTF-8 when it goes to a pipe or a file); given an output file too, it converts as well.
 

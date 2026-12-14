@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from . import markup
@@ -466,6 +467,10 @@ class TextWriter:
         return alt
 
 
+# Only the CLI asks for a count. Keep library calls quiet and independent.
+picture_links: ContextVar[int | None] = ContextVar("picture_links", default=None)
+
+
 def write_text(writer: TextWriter, path, pictures: bool = False) -> list[str]:
     """Write a book's text with ``writer`` to ``path`` (UTF-8, ``\\n`` line ends). With ``pictures``,
     the pictures the text refers to (``images/x.png``) are saved beside it, so the result opens with
@@ -474,7 +479,12 @@ def write_text(writer: TextWriter, path, pictures: bool = False) -> list[str]:
     path = Path(path)
     if pictures:
         writer.out_dir = path.parent
-    path.write_text(writer.write_book(), encoding="utf-8", newline="\n")
+    text = writer.write_book()
+    path.write_text(text, encoding="utf-8", newline="\n")
+    if not pictures and picture_links.get() is not None and writer.used_images:
+        # A writer may emit only alt text (man), or refer to a picture more than once.
+        names = {name for href, name in writer.used_images.items() if href in writer.book.resources}
+        picture_links.set(sum(m.group() in names for m in re.finditer(r"images/[\w.-]+", text)))
     saved = []
     if pictures:
         for href, name in writer.used_images.items():
